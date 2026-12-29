@@ -1,7 +1,7 @@
-import type { Route, DataItem } from '@/types';
-import got from '@/utils/got';
-import cache from '@/utils/cache';
 import { config } from '@/config';
+import type { Data, DataItem, Route } from '@/types';
+import cache from '@/utils/cache';
+import got from '@/utils/got';
 
 // Station type from the JSON data
 interface Station {
@@ -27,16 +27,16 @@ interface StationsResponse {
 // Map countries to regions
 const countryToRegion: Record<string, string> = {
     'Hong Kong': 'hk',
-    'Taiwan': 'tw',
-    'China': 'cn',
-    'Australia': 'aus',
+    Taiwan: 'tw',
+    China: 'cn',
+    Australia: 'aus',
     'New Zealand': 'aus',
-    'USA': 'us',
-    'Canada': 'us',
-    'Singapore': 'other',
-    'Malaysia': 'other',
-    'Japan': 'other',
-    'Korea': 'other',
+    USA: 'us',
+    Canada: 'us',
+    Singapore: 'other',
+    Malaysia: 'other',
+    Japan: 'other',
+    Korea: 'other',
 };
 
 const regionNames: Record<string, string> = {
@@ -88,7 +88,7 @@ This is a community-maintained directory. We do not host or control any audio st
     },
 };
 
-async function handler(ctx) {
+async function handler(ctx): Promise<Data> {
     const region = ctx.req.param('region') || 'all';
 
     // Fetch stations with caching
@@ -102,7 +102,7 @@ async function handler(ctx) {
         false
     );
 
-    let stations = (stationsData as StationsResponse).stations;
+    let stations = stationsData.stations;
 
     // Filter by region if specified
     if (region !== 'all') {
@@ -128,22 +128,13 @@ async function handler(ctx) {
         }
 
         // Construct logo URL
-        const logoUrl = station.logoName
-            ? `https://yai333.github.io/RSSHub/exports/logos/${station.logoName}.jpg`
-            : undefined;
+        const logoUrl = station.logoName ? `https://yai333.github.io/RSSHub/exports/logos/${station.logoName}.jpg` : undefined;
 
         // Build description HTML
-        const descriptionParts = [
-            station.description || station.name,
-            '',
-            `Country: ${station.country}`,
-            `Genre: ${station.genre}`,
-            `Bitrate: ${station.bitrateKbps} kbps`,
-        ];
+        const descriptionParts = [station.description || station.name, '', `Country: ${station.country}`, `Genre: ${station.genre}`, `Bitrate: ${station.bitrateKbps} kbps`];
 
         if (station.websiteURL) {
-            descriptionParts.push('');
-            descriptionParts.push(`<a href="${station.websiteURL}">Visit Station Website</a>`);
+            descriptionParts.push('', `<a href="${station.websiteURL}">Visit Station Website</a>`);
         }
 
         return {
