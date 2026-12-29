@@ -4,7 +4,7 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 import { isValidHost } from '@/utils/valid-host';
 
 const host = 'https://support.apple.com/';
@@ -52,7 +52,8 @@ async function handler(ctx) {
             return {
                 title: a.text(),
                 link: new URL(a.attr('href')!, host).href,
-                pubDate: parseDate($item.find('.note').text(), ['MMMM D, YYYY', 'D MMMM YYYY', 'YYYY 年 M 月 D 日']),
+                // Day-first before month-first: 'MMMM D, YYYY' also matches '13 June 2025' and reads the day as 3.
+                pubDate: parseDate($item.find('.note').text(), ['D MMMM YYYY', 'MMMM D, YYYY', 'YYYY 年 M 月 D 日']),
             };
         });
 

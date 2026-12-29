@@ -4,8 +4,7 @@ import pMap from 'p-map';
 import type { Data, DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: '/edu/news',
@@ -23,11 +22,6 @@ export const route: Route = {
     url: 'jxjy.ynnu.edu.cn',
 };
 
-function parsePublishedDate(value: string) {
-    const date = parseDate(value.trim(), '发布日期：YYYY-MM-DD', true);
-    return Number.isFinite(date.getTime()) ? timezone(date, 8) : undefined;
-}
-
 async function handler(): Promise<Data> {
     const baseUrl = 'https://jxjy.ynnu.edu.cn';
 
@@ -37,13 +31,13 @@ async function handler(): Promise<Data> {
             const response = await ofetch(link);
             const $ = load(response);
 
-            return $('.text-list li a')
+            return $('.text-list-item, .media-card, .gallery-item')
                 .toArray()
                 .map((item) => {
                     const $item = $(item);
                     return {
-                        title: $item.find('h3').text(),
-                        link: new URL($item.attr('href')!, link).href,
+                        title: $item.find('.text-list-title, .media-title, .gallery-item-title').text().trim(),
+                        link: new URL($item.find('a').attr('href')!, link).href,
                     };
                 });
         })
@@ -52,18 +46,17 @@ async function handler(): Promise<Data> {
     const items = await pMap(
         lists.flat(),
         async (item: DataItem & { link: string }) => {
-            const article = await cache.tryGet(`ynnu:article:v4:${item.link}`, async () => {
+            const article = await cache.tryGet(`ynnu:article:v5:${item.link}`, async () => {
                 const response = await ofetch(item.link);
                 const $ = load(response);
-                const title = $('.art-tit h3').text();
                 return {
-                    title: title.trim() ? title : undefined,
-                    pubDate: parsePublishedDate($('.art-tit p span').text()),
+                    title: $('.article-title').text(),
+                    pubDate: parseDate($('.article-meta .meta-item').first().text().trim(), '发布日期：YYYY-MM-DD', 8),
                     description: $('.v_news_content').html(),
-                    category: [$('.channl-menu h2').text().trim()].filter(Boolean),
+                    category: [$('.page-content-title').text().trim()],
                 };
             });
-            return { ...item, ...article, title: article.title ?? item.title };
+            return { ...item, ...article };
         },
         { concurrency: 3, stopOnError: false }
     );

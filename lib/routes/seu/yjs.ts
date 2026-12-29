@@ -4,7 +4,8 @@ import pMap from 'p-map';
 import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { replacePlayers } from '@/utils/sudy-cms';
+import { parseDate } from '@/utils/time';
 
 const url = 'https://seugs.seu.edu.cn/26671/list.htm';
 
@@ -40,8 +41,8 @@ async function handler() {
         .map((element): DataItem => {
             const info = {
                 title: $(element).find('span.news_title > a').attr('title')!,
-                link: `https://seugs.seu.edu.cn${$(element).find('span.news_title > a').attr('href')}`,
-                pubDate: $(element).find('span.news_meta').text() ? parseDate(`${$(element).find('span.news_meta').text()}T00:00:00+08:00`) : undefined,
+                link: new URL($(element).find('span.news_title > a').attr('href')!, url).href,
+                pubDate: parseDate(`${$(element).find('span.news_meta').text()}T00:00:00+08:00`),
             };
             return info;
         });
@@ -53,6 +54,7 @@ async function handler() {
             ...(await cache.tryGet(item.link!, async () => {
                 const response = await got(item.link);
                 const $ = load(response.data);
+                replacePlayers($);
                 return { description: $('.wp_articlecontent').html() };
             })),
         }),

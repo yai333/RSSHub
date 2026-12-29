@@ -5,8 +5,8 @@ import pMap from 'p-map';
 import type { Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: '/:category?',
@@ -56,7 +56,7 @@ export const route: Route = {
 async function handler(ctx: Context) {
     const { category = '' } = ctx.req.param();
     const limit = getRouteLimit(ctx, 10);
-    const candidateLimit = ctx.req.query('sorted') === 'false' ? limit : Math.max(limit ?? 10, 10);
+    const candidateLimit = ctx.req.query('sorted') === 'false' ? limit : Math.max(limit, 10);
 
     const rootUrl = 'https://www.europapress.es';
     const currentUrl = `${rootUrl}${category ? `/${category}` : ''}`;
@@ -65,7 +65,7 @@ async function handler(ctx: Context) {
 
     const $ = load(response);
 
-    const list = $('.articulo-titulo, .c-item__title, .home-articulo-titulo')
+    const list = $('.articulo-titulo, .c-item__title, .home-articulo-titulo, .pp__lead-title, .pp__item-title, .fnews-card__title, .flex-news__title')
         .find('a')
         .toArray()
         .slice(0, candidateLimit)
@@ -74,7 +74,7 @@ async function handler(ctx: Context) {
 
             return {
                 title: $item.text(),
-                link: $item.attr('href')!,
+                link: new URL($item.attr('href')!, rootUrl).href,
             };
         });
 

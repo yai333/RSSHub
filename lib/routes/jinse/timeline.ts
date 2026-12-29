@@ -5,8 +5,8 @@ import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
 import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { renderDescription } from './templates/description';
 
@@ -76,8 +76,9 @@ async function handler(ctx) {
         item = item.object_1 ?? item.object_2;
 
         // Reason: API returns mixed domains (jinse.com, m.jinse.com.cn, jinse.com.cn),
-        // normalize all to www.jinse.com.cn since old domains are dead
-        const link = item.jump_url.replace(/\/\/(www\.|m\.)?jinse\.com(\.cn)?/, '//www.jinse.com.cn');
+        // normalize all to www.jinse.com.cn since old domains are dead,
+        // and drop the stray "/.cn" and empty segments it puts before the path
+        const link = item.jump_url.replace(/\/\/(?:www\.|m\.)?jinse\.(?:com(?:\.cn)?|cn)(?:\/\.cn)*\/+/, '//www.jinse.com.cn/');
 
         return {
             title: item.title,
@@ -96,7 +97,7 @@ async function handler(ctx) {
             }),
             author: item.author.nickname,
             guid: `jinse${/\/lives\//.test(item.jump_url) ? '-lives' : ''}-${item.id}`,
-            pubDate: parseTimestamp(item.published_at),
+            pubDate: parseDate(item.published_at, 'X'),
             upvotes: item.up_counts ?? 0,
             downvotes: item.down_counts ?? 0,
             comments: item.comment_count ?? 0,
@@ -147,9 +148,4 @@ async function handler(ctx) {
         subtitle: $('meta[name="keywords"]').prop('content'),
         author,
     };
-}
-
-function parseTimestamp(value?: number | string): Date | undefined {
-    const date = value !== undefined && value !== null && value !== '' ? parseDate(value, 'X') : undefined;
-    return date && Number.isFinite(date.getTime()) ? date : undefined;
 }

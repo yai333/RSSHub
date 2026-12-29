@@ -72,6 +72,39 @@ describe('serialized script data', () => {
         await expect(evaluateScriptData(source, '__DATA__')).rejects.toThrow(/bounded|Shadowed|Unsupported|simple variable names/);
     });
 
+    it('reads sets as arrays and maps as objects', async () => {
+        const source = 'window.__DATA__={none:new Set([]),empty:new Set,tags:new Set(["a","b","a"]),unknown:new Map([]),counts:new Map([["a",1],[2,{b:new Set([3])}]])};';
+        await expect(evaluateScriptData(source, '__DATA__')).resolves.toEqual({ none: [], empty: [], tags: ['a', 'b'], unknown: {}, counts: { a: 1, 2: { b: [3] } } });
+    });
+
+    // Cut from a Xiaohongshu profile page of 2026-12-28, with the personal data replaced
+    it('reads a Vue store state with undefined, sets, maps and lookalikes inside strings', async () => {
+        const source = String.raw`window.__INITIAL_STATE__={"user":{"loggedIn":false,"userPageData":{"result":{"code":0,"message":"success","success":true},"basicInfo":{"gender":1,"desc":"undefined\n\"new Set([])\"","nickname":"Someone"},"interactions":[{"type":"fans","name":"Followers","count":"10+"}],"tags":[]},"profileSeoDecision":undefined,"notes":[[{"id":"","noteCard":{"displayTitle":"new Map([]) <\u002Fscript>","cover":{"infoList":[{"imageScene":"WB_DFT","url":"http:\u002F\u002Fexample.com\u002Fcover"}]},"time":1756525310000,"noteId":""},"index":0}],[],[]]},"note":{"firstNoteId":"","noteDetailMap":{},"serverRequestInfo":{"state":"pending","errorCode":0},"volume":0,"recommendVideoMap":new Map([])},"translate":{"isTranslated":false,"error":undefined,"originalCommentIds":new Set([]),"bannerVisible":false}}`;
+        await expect(evaluateScriptData(source, '__INITIAL_STATE__')).resolves.toMatchObject({
+            user: {
+                userPageData: { basicInfo: { nickname: 'Someone', desc: 'undefined\n"new Set([])"' } },
+                profileSeoDecision: undefined,
+                notes: [[{ noteCard: { displayTitle: 'new Map([]) </script>', time: 1_756_525_310_000 } }], [], []],
+            },
+            note: { recommendVideoMap: {} },
+            translate: { originalCommentIds: [] },
+        });
+    });
+
+    it.each([
+        'window.__DATA__=new Set([],[]);',
+        'window.__DATA__=new Set("abc");',
+        'window.__DATA__=new Set([unrelated()]);',
+        'window.__DATA__=new Map([1]);',
+        'window.__DATA__=new Map([["__proto__",{polluted:true}]]);',
+        'window.__DATA__=new WeakSet([]);',
+        'window.__DATA__=new window.Set([]);',
+        'window.__DATA__=new Set([]);function Set(){return ["shadowed"]}',
+        'window.__DATA__=(function(Map){return new Map([])})(undefined);',
+    ])('rejects invalid or shadowed collections: %s', async (source) => {
+        await expect(evaluateScriptData(source, '__DATA__')).rejects.toThrow(/require|Shadowed|Unsupported|Unsafe/);
+    });
+
     it('does not hoist bindings from nested functions or unrelated lexical blocks', async () => {
         const source = 'window.__DATA__=Array(3);function unrelated(){var Array;}if(false){let Array;class Other{}}';
         const value = await evaluateScriptData<unknown[]>(source, '__DATA__');
@@ -81,6 +114,26 @@ describe('serialized script data', () => {
 
     it('enforces a total complexity budget across multiple sparse arrays', async () => {
         await expect(evaluateScriptData('window.__DATA__=[Array(6000),Array(6000)];', '__DATA__')).rejects.toThrow('complexity limit');
+    });
+
+    it('accepts a larger complexity budget from the caller', async () => {
+        const source = `window.__DATA__=[${'0,'.repeat(6000)}];`;
+        await expect(evaluateScriptData(source, '__DATA__')).rejects.toThrow('complexity limit');
+        await expect(evaluateScriptData<number[]>(source, '__DATA__', 20000)).resolves.toHaveLength(6000);
+        await expect(evaluateScriptData(source, '__DATA__', 12000)).rejects.toThrow('complexity limit');
+    });
+
+    it('reads seroval cross-referenced output and rejects code in its place', async () => {
+        const source =
+            ';0x000000c4;((self.$R=self.$R||{})["server-fn:0"]=[],($R=>$R[0]={code:"OK",data:$R[1]=[$R[2]={title:"Post",pinned:!0,author:$R[3]={name:"A"}},$R[4]={title:"Next",pinned:!1,author:$R[3]}]})($R["server-fn:0"]))';
+        await expect(evaluateScriptData(source, '$R["server-fn:0"][0]')).resolves.toEqual({
+            code: 'OK',
+            data: [
+                { title: 'Post', pinned: true, author: { name: 'A' } },
+                { title: 'Next', pinned: false, author: { name: 'A' } },
+            ],
+        });
+        await expect(evaluateScriptData(source.replace('"Next"', 'Buffer.call.call(Buffer)'), '$R["server-fn:0"][0]')).rejects.toThrow('Unsupported script data expression');
     });
 
     it('does not call unrelated application code or access the host global object', async () => {
@@ -170,7 +223,6 @@ describe('serialized callback data', () => {
         vi.stubGlobal('fetch', fetchSpy);
         await expect(evaluateScriptCallback('unrelated();', 'dwr.engine._remoteHandleCallback')).rejects.toThrow('callback was not found');
         await expect(evaluateScriptCallback('dwr.engine._remoteHandleCallback("0","0",fetch("https://example.invalid/"));', 'dwr.engine._remoteHandleCallback')).rejects.toThrow();
-        await expect(evaluateScriptCallback('', 'callback', -1)).rejects.toThrow('non-negative integer');
         await expect(evaluateScriptCallback('dwr["engine._remoteHandleCallback"]("0","0",[]);', 'dwr.engine._remoteHandleCallback')).rejects.toThrow('callback was not found');
         expect(fetchSpy).not.toHaveBeenCalled();
     });

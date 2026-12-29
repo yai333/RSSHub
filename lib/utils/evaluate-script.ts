@@ -1,4 +1,4 @@
-import { type Node } from 'oxc-parser';
+import type { Node } from 'oxc-parser';
 
 import { parseScriptSource } from './parse-js';
 
@@ -160,8 +160,8 @@ const readProperty = (object: DataValue, key: string): DataValue => {
     return Object.hasOwn(object, key) ? (object as DataObject)[key] : undefined;
 };
 
-/** Reads serialized data with a limited AST vocabulary; it never executes JavaScript. */
-const readScriptData = async <T>(source: string, target: string[], argumentIndex?: number): Promise<T> => {
+/** Reads serialized data with a limited AST vocabulary; it never executes JavaScript. Sets become arrays and Maps become objects. */
+const readScriptData = async <T>(source: string, target: string[], argumentIndex?: number, stepLimit = maxSteps): Promise<T> => {
     const root: Scope = { values: Object.create(null) };
     const poisonedAssignments = new WeakSet<Node>();
     let steps = 0;
@@ -169,7 +169,7 @@ const readScriptData = async <T>(source: string, target: string[], argumentIndex
     let callbackValue: DataValue;
 
     const step = (depth: number) => {
-        if (++steps > maxSteps || depth > maxDepth) {
+        if (++steps > stepLimit || depth > maxDepth) {
             throw new UnsafePropertyError('Script data exceeds the parsing complexity limit');
         }
     };
@@ -218,6 +218,14 @@ const readScriptData = async <T>(source: string, target: string[], argumentIndex
             throw new ScriptDataError('Script data arrays require bounded numeric indexes');
         }
         return { object: object as DataObject, key };
+    };
+
+    const assertNotShadowed = (name: string, scope: Scope) => {
+        for (let current: Scope | undefined = scope; current; current = current.parent) {
+            if (Object.hasOwn(current.values, name) || current.declarations?.has(name)) {
+                throw new ScriptDataError(`Shadowed ${name} constructors are not supported in script data`);
+            }
+        }
     };
 
     const evaluate = (node: Node, scope: Scope, depth: number): DataValue => {
@@ -291,15 +299,32 @@ const readScriptData = async <T>(source: string, target: string[], argumentIndex
                 }
                 return value;
             }
+            case 'NewExpression': {
+                if (node.callee.type !== 'Identifier' || (node.callee.name !== 'Map' && node.callee.name !== 'Set') || node.arguments.length > 1) {
+                    break;
+                }
+                assertNotShadowed(node.callee.name, scope);
+                const entries = node.arguments.length ? (evaluate(node.arguments[0], scope, depth + 1) ?? []) : [];
+                if (!Array.isArray(entries)) {
+                    throw new ScriptDataError('Script data collections require array contents');
+                }
+                if (node.callee.name === 'Set') {
+                    return [...new Set(entries)];
+                }
+                const value: DataObject = Object.create(null);
+                for (const entry of entries) {
+                    if (!Array.isArray(entry)) {
+                        throw new ScriptDataError('Script data maps require key and value pairs');
+                    }
+                    value[propertyKey(entry[0])] = entry[1];
+                }
+                return value;
+            }
             case 'CallExpression': {
                 if (node.callee.type === 'Identifier' && node.callee.name === 'Array' && !node.optional && node.arguments.length === 1) {
-                    for (let current: Scope | undefined = scope; current; current = current.parent) {
-                        if (Object.hasOwn(current.values, 'Array') || current.declarations?.has('Array')) {
-                            throw new ScriptDataError('Shadowed Array constructors are not supported in script data');
-                        }
-                    }
+                    assertNotShadowed('Array', scope);
                     const length = evaluate(node.arguments[0], scope, depth + 1);
-                    if (!isNumber(length) || !Number.isSafeInteger(length) || length < 0 || length >= maxSteps) {
+                    if (!isNumber(length) || !Number.isInteger(length) || length < 0 || length >= maxSteps) {
                         throw new ScriptDataError('Script data arrays require bounded integer lengths');
                     }
                     steps += length;
@@ -499,16 +524,13 @@ const readScriptData = async <T>(source: string, target: string[], argumentIndex
     return value as T;
 };
 
-export const evaluateScriptData = async <T = unknown>(source: string, target: string): Promise<T> => {
+export const evaluateScriptData = async <T = unknown>(source: string, target: string, stepLimit = maxSteps): Promise<T> => {
     const path = await targetPath(target);
-    return readScriptData<T>(source, path);
+    return readScriptData<T>(source, path, undefined, stepLimit);
 };
 
 /** Extracts a serialized callback argument without invoking the callback or any external function. */
 export const evaluateScriptCallback = async <T = unknown>(source: string, callbackPath: string, argumentIndex = 2): Promise<T> => {
-    if (!Number.isSafeInteger(argumentIndex) || argumentIndex < 0) {
-        throw new ScriptDataError('Script data callback argument index must be a non-negative integer');
-    }
     const path = await targetPath(callbackPath);
     return readScriptData<T>(source, path, argumentIndex);
 };
