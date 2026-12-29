@@ -479,7 +479,7 @@
         {
             "id": "罗东广播电台",
             "name": "罗东广播电台",
-            "streamURL": "http://cdn51.ccdntech.com/live-http/_definst_/vod51_Live/ch02/chunklist.m3u8",
+            "streamURL": "https://stream.ginnet.cloud/live0119lo-p4rb/_definst_/fm903/playlist.m3u8",
             "country": "Taiwan",
             "genre": "新聞時事",
             "logoName": "lotung",
@@ -507,7 +507,7 @@
         {
             "id": "国立教育广播",
             "name": "国立教育广播",
-            "streamURL": "https://cast.ner.gov.tw/1",
+            "streamURL": "https://wowza1.ner.gov.tw/TPFM/1/playlist.m3u8",
             "country": "Taiwan",
             "genre": "新聞時事",
             "logoName": "edu",
@@ -703,7 +703,7 @@
         {
             "id": "澳門電台fm100-7",
             "name": "澳門電台FM100.7",
-            "streamURL": "https://globallive.tdm.com.mo/live/rch2.live/playlist.m3u8",
+            "streamURL": "https://globallive.tdm.com.mo/live/rch2a.live/playlist.m3u8",
             "country": "Hong Kong",
             "genre": "新聞時事",
             "logoName": "aomen",
@@ -1067,7 +1067,7 @@
         {
             "id": "土耳其之声直播",
             "name": "土耳其之声直播",
-            "streamURL": "https://radio-trtvoteast.live.trt.com.tr/master_128.m3u8",
+            "streamURL": "https://radio-trtvoteast.medya.trt.com.tr/master_128.m3u8",
             "country": "EU",
             "genre": "新聞時事",
             "logoName": "trt",
