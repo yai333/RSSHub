@@ -12,6 +12,7 @@ export default defineConfig({
     deps: {
         onlyBundle: false,
         // Vercel's loader cannot require ESM dependencies from CommonJS packages.
-        alwaysBundle: ['sanitize-html', 'htmlparser2'],
+        // entities is bundled too: a bundled htmlparser2 would otherwise resolve the incompatible root version.
+        alwaysBundle: ['sanitize-html', 'htmlparser2', /^entities(\/|$)/],
     },
 });
