@@ -586,9 +586,9 @@
             "websiteURL": "http://www.fm1039.com/index/index.htm"
         },
         {
-            "id": "北京新闻广播",
-            "name": "北京新闻广播",
-            "streamURL": "http://lhttp.qingting.fm/live/339/64k.mp3",
+            "id": "北京城市广播",
+            "name": "北京城市广播",
+            "streamURL": "https://brtv-radiolive.rbc.cn/alive/fm1073.m3u8",
             "country": "China",
             "genre": "新聞時事",
             "logoName": "beijing",
@@ -596,7 +596,7 @@
             "isFeatured": false,
             "order": 59,
             "description": "北京新闻广播以“新闻谈话台”为频道定位，每天19个小时的节目时间中，既有整点滚动播出的强档新闻，又有深度报道，新闻性节目占据近80",
-            "websiteURL": "http://www.am828.com.cn/"
+            "websiteURL": "https://gdj.beijing.gov.cn/"
         },
         {
             "id": "上海东广新闻台",
@@ -783,7 +783,7 @@
         {
             "id": "多伦多1430",
             "name": "多伦多1430",
-            "streamURL": "https://5b2959fe11444.streamlock.net/radio/am1430.stream/chunklist_w108552345.m3u8",
+            "streamURL": "https://stream.eseenet.com/radio/am1430.stream/playlist.m3u8",
             "country": "Canada",
             "genre": "國語",
             "logoName": "1470",
